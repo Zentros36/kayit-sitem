@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamMaster | 4K Kayıt ve Yayın</title>
+    <style>
+        /* Modern ve Karanlık Tema Ayarları */
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            padding: 20px;
+            text-align: center;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 80%;
+            max-width: 900px;
+            text-align: center;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 10px;
+            background: #000;
+            margin-bottom: 20px;
+            border: 2px solid #e94560;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-record { background-color: #e94560; color: white; }
+        .btn-stream { background-color: #0f3460; color: white; }
+        .btn-stop { background-color: #533483; color: white; }
+
+        button:hover { transform: scale(1.05); opacity: 0.9; }
+
+        .status { margin-top: 15px; font-size: 0.9em; color: #00d2ff; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>StreamMaster Pro</h1>
+    <p>4K Kalitesinde Kayıt ve Kesintisiz Yayın</p>
+</header>
+
+<div class="container">
+    <video id="preview" autoplay muted playsinline></video>
+    
+    <div class="controls">
+        <button class="btn-record" id="startRecording">Kaydı Başlat</button>
+        <button class="btn-stream" id="startStream">Yayın Aç</button>
+        <button class="btn-stop" id="stop">Durdur</button>
+    </div>
+
+    <div class="status" id="statusText">Sistem Hazır: Kaynak Bekleniyor...</div>
+</div>
+
+<script>
+    const videoElement = document.getElementById('preview');
+    const statusText = document.getElementById('statusText');
+    let mediaRecorder;
+    let recordedChunks = [];
+
+    // Ekran veya Kamera Paylaşımını Başlatma
+    async function startCapture() {
+        try {
+            // 4K Çözünürlük Zorlaması (Ekran destekliyorsa)
+            const constraints = {
+                video: {
+                    width: { ideal: 3840 },
+                    height: { ideal: 2160 },
+                    frameRate: { ideal: 60 }
+                },
+                audio: true
+            };
+            
+            const stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+            videoElement.srcObject = stream;
+            statusText.innerText = "Yayın/Kayıt Modu Aktif: 4K Kaynak Bağlandı";
+            return stream;
+        } catch (err) {
+            console.error("Hata: " + err);
+            statusText.innerText = "Hata: Ekran paylaşımı reddedildi.";
+        }
+    }
+
+    document.getElementById('startRecording').onclick = async () => {
+        const stream = await startCapture();
+        if (stream) {
+            recordedChunks = [];
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
+            
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) recordedChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'kayit-4k.webm';
+                a.click();
+            };
+
+            mediaRecorder.start();
+            statusText.innerText = "Kayıt Ediliyor...";
+        }
+    };
+
+    document.getElementById('stop').onclick = () => {
+        if (mediaRecorder) mediaRecorder.stop();
+        if (videoElement.srcObject) {
+            videoElement.srcObject.getTracks().forEach(track => track.stop());
+        }
+        statusText.innerText = "İşlem Durduruldu ve Kaydedildi.";
+    };
+</script>
+
+</body>
+</html>
